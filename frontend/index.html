@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ask Prof. Abramson's Lectures</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Smooth fade-in for new messages */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .fade-in { animation: fadeIn 0.3s ease-out; }
+
+    /* Typing indicator dots */
+    @keyframes bounce {
+      0%, 80%, 100% { transform: translateY(0); }
+      40%           { transform: translateY(-6px); }
+    }
+    .dot { animation: bounce 1.2s infinite; }
+    .dot:nth-child(2) { animation-delay: 0.2s; }
+    .dot:nth-child(3) { animation-delay: 0.4s; }
+  </style>
+</head>
+<body class="bg-slate-50 min-h-screen flex flex-col">
+
+  <!-- ── Header ─────────────────────────────────────────────────────────── -->
+  <header class="bg-white border-b border-slate-200 shadow-sm">
+    <div class="max-w-3xl mx-auto px-4 py-5 flex items-center gap-4">
+      <!-- Star of David icon (SVG) -->
+      <div class="w-10 h-10 flex-shrink-0">
+        <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <polygon points="50,5 61,35 93,35 68,57 79,87 50,67 21,87 32,57 7,35 39,35"
+                   fill="none" stroke="#1e40af" stroke-width="6" />
+          <polygon points="50,95 39,65 7,65 32,43 21,13 50,33 79,13 68,43 93,65 61,65"
+                   fill="none" stroke="#1e40af" stroke-width="6" />
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-xl font-bold text-slate-800 leading-tight">
+          Ask Prof. Abramson's Lectures
+        </h1>
+        <p class="text-sm text-slate-500 mt-0.5">
+          Answers drawn from Prof. Henry Abramson's lectures on Jewish History &amp; Thought
+          &mdash; with citations linking back to the exact video and timestamp.
+        </p>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── Chat window ────────────────────────────────────────────────────── -->
+  <main class="flex-1 max-w-3xl w-full mx-auto px-4 py-6 flex flex-col gap-4" id="chat">
+
+    <!-- Welcome card -->
+    <div class="bg-blue-50 border border-blue-200 rounded-xl p-5 text-sm text-blue-800 fade-in">
+      <p class="font-semibold text-base mb-1">Welcome!</p>
+      <p>
+        Ask any question about Prof. Abramson's lectures — the Holocaust, Hasidic thought,
+        Ukrainian-Jewish history, Talmud, Kabbalah, and more. Every answer cites the exact
+        lecture and timestamp so you can watch the full context.
+      </p>
+      <p class="mt-2 italic text-blue-600 text-xs">
+        Try: <em>"What does Prof. Abramson say about the Piaseczno Rebbe?"</em> or
+        <em>"What caused the 1919 pogroms in Ukraine?"</em>
+      </p>
+    </div>
+
+  </main>
+
+  <!-- ── Input bar ──────────────────────────────────────────────────────── -->
+  <footer class="bg-white border-t border-slate-200 shadow-[0_-2px_8px_rgba(0,0,0,0.06)]">
+    <form id="question-form"
+          class="max-w-3xl mx-auto px-4 py-4 flex items-end gap-3">
+      <textarea
+        id="question-input"
+        rows="1"
+        maxlength="500"
+        placeholder="Ask a question about Prof. Abramson's lectures…"
+        class="flex-1 resize-none rounded-xl border border-slate-300 bg-slate-50
+               px-4 py-3 text-sm text-slate-800 placeholder-slate-400
+               focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent
+               transition-all leading-relaxed"
+        style="max-height: 120px; overflow-y: auto;"
+      ></textarea>
+      <button
+        type="submit"
+        id="submit-btn"
+        class="flex-shrink-0 bg-blue-700 hover:bg-blue-800 disabled:bg-slate-300
+               text-white font-medium text-sm rounded-xl px-5 py-3
+               transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500"
+      >
+        Ask
+      </button>
+    </form>
+    <p class="text-center text-xs text-slate-400 pb-3">
+      Answers are based on transcript excerpts. Always verify with the original lecture.
+    </p>
+  </footer>
+
+  <script>
+    // ── Config ──────────────────────────────────────────────────────────────
+    const API_URL = window.location.port === "3000"
+      ? "http://localhost:8000/api/query"
+      : "/api/query";
+
+    // ── DOM refs ────────────────────────────────────────────────────────────
+    const chat        = document.getElementById("chat");
+    const form        = document.getElementById("question-form");
+    const input       = document.getElementById("question-input");
+    const submitBtn   = document.getElementById("submit-btn");
+
+    // ── Auto-resize textarea ────────────────────────────────────────────────
+    input.addEventListener("input", () => {
+      input.style.height = "auto";
+      input.style.height = Math.min(input.scrollHeight, 120) + "px";
+    });
+
+    // Submit on Enter (Shift+Enter = newline)
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        form.requestSubmit();
+      }
+    });
+
+    // ── Helpers ─────────────────────────────────────────────────────────────
+    function scrollToBottom() {
+      window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+    }
+
+    function appendBubble(html, extraClasses = "") {
+      const el = document.createElement("div");
+      el.className = `fade-in ${extraClasses}`;
+      el.innerHTML = html;
+      chat.appendChild(el);
+      scrollToBottom();
+      return el;
+    }
+
+    function questionBubble(text) {
+      return appendBubble(`
+        <div class="flex justify-end">
+          <div class="bg-blue-700 text-white text-sm rounded-2xl rounded-tr-sm
+                      px-4 py-3 max-w-[85%] leading-relaxed shadow-sm">
+            ${escapeHtml(text)}
+          </div>
+        </div>
+      `);
+    }
+
+    function typingIndicator() {
+      return appendBubble(`
+        <div class="flex items-start gap-3">
+          <div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center
+                      flex-shrink-0 text-blue-700 font-bold text-xs">HA</div>
+          <div class="bg-white border border-slate-200 rounded-2xl rounded-tl-sm
+                      px-4 py-3 shadow-sm flex gap-1 items-center">
+            <span class="dot w-2 h-2 rounded-full bg-slate-400 inline-block"></span>
+            <span class="dot w-2 h-2 rounded-full bg-slate-400 inline-block"></span>
+            <span class="dot w-2 h-2 rounded-full bg-slate-400 inline-block"></span>
+          </div>
+        </div>
+      `);
+    }
+
+    function answerBubble(answer, sources) {
+      const sourcesHtml = sources.length
+        ? `<div class="mt-4 pt-3 border-t border-slate-100">
+             <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">
+               Sources
+             </p>
+             <div class="flex flex-col gap-2">
+               ${sources.map(s => sourceCard(s)).join("")}
+             </div>
+           </div>`
+        : "";
+
+      return `
+        <div class="flex items-start gap-3">
+          <div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center
+                      flex-shrink-0 text-blue-700 font-bold text-xs">HA</div>
+          <div class="bg-white border border-slate-200 rounded-2xl rounded-tl-sm
+                      px-4 py-4 shadow-sm max-w-[92%]">
+            <p class="text-sm text-slate-800 leading-relaxed whitespace-pre-wrap">${escapeHtml(answer)}</p>
+            ${sourcesHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    function sourceCard(source) {
+      const videoId = extractVideoId(source.url);
+      const thumbUrl = videoId
+        ? `https://img.youtube.com/vi/${videoId}/mqdefault.jpg`
+        : null;
+
+      const thumb = thumbUrl
+        ? `<img src="${thumbUrl}" alt=""
+               class="w-20 h-14 object-cover rounded-lg flex-shrink-0"
+               onerror="this.style.display='none'" />`
+        : `<div class="w-20 h-14 bg-slate-100 rounded-lg flex-shrink-0 flex items-center
+                       justify-center text-slate-400 text-xs">No thumb</div>`;
+
+      return `
+        <a href="${escapeAttr(source.url)}" target="_blank" rel="noopener noreferrer"
+           class="flex items-center gap-3 bg-slate-50 border border-slate-200
+                  rounded-xl p-2 hover:bg-blue-50 hover:border-blue-300 transition-colors
+                  group no-underline">
+          ${thumb}
+          <div class="min-w-0">
+            <p class="text-xs font-medium text-slate-700 group-hover:text-blue-700
+                       leading-snug line-clamp-2">${escapeHtml(source.title)}</p>
+            <p class="text-xs text-slate-400 mt-0.5">▶ ${escapeHtml(source.timestamp)}</p>
+          </div>
+        </a>
+      `;
+    }
+
+    function errorBubble(message) {
+      return appendBubble(`
+        <div class="flex items-start gap-3">
+          <div class="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center
+                      flex-shrink-0 text-red-600 font-bold text-xs">!</div>
+          <div class="bg-red-50 border border-red-200 rounded-2xl rounded-tl-sm
+                      px-4 py-3 text-sm text-red-700 max-w-[92%]">
+            ${escapeHtml(message)}
+          </div>
+        </div>
+      `);
+    }
+
+    function extractVideoId(url) {
+      try {
+        const u = new URL(url);
+        return u.searchParams.get("v");
+      } catch {
+        return null;
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function escapeAttr(str) {
+      return String(str).replace(/"/g, "&quot;");
+    }
+
+    // ── Form submit ─────────────────────────────────────────────────────────
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const question = input.value.trim();
+      if (!question) return;
+
+      // Reset input
+      input.value = "";
+      input.style.height = "auto";
+      submitBtn.disabled = true;
+
+      // Show question
+      questionBubble(question);
+
+      // Show typing indicator
+      const indicator = typingIndicator();
+
+      let responseData;
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question }),
+        });
+
+        if (res.status === 429) {
+          throw new Error("You've sent too many questions. Please wait a moment and try again.");
+        }
+
+        if (!res.ok) {
+          throw new Error("Something went wrong. Please try again.");
+        }
+
+        responseData = await res.json();
+      } catch (err) {
+        indicator.remove();
+        errorBubble(err.message || "Network error. Please check your connection.");
+        submitBtn.disabled = false;
+        return;
+      }
+
+      indicator.remove();
+
+      if (responseData.success && responseData.data) {
+        appendBubble(answerBubble(responseData.data.answer, responseData.data.sources || []));
+      } else {
+        const msg = responseData.error?.message || "An unexpected error occurred.";
+        errorBubble(msg);
+      }
+
+      submitBtn.disabled = false;
+      input.focus();
+    });
+  </script>
+</body>
+</html>

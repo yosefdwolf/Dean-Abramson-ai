@@ -1,0 +1,24 @@
+# Web framework
+fastapi==0.115.5
+uvicorn[standard]==0.32.1
+
+# HTTP requests (ingestion scripts)
+requests==2.32.3
+
+# YouTube transcript fetching
+youtube-transcript-api==0.6.3
+
+# Embeddings (runs locally, no API cost)
+sentence-transformers==3.3.1
+
+# Vector database client
+pinecone==5.4.2
+
+# Groq LLM client (free tier)
+groq==0.13.0
+
+# Environment variable loading
+python-dotenv==1.0.1
+
+# Data validation (FastAPI uses this internally)
+pydantic==2.10.3
